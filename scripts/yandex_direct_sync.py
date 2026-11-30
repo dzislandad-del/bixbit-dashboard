@@ -171,6 +171,10 @@ def main():
     states = {}
     for c in call('campaigns', 'get', {'SelectionCriteria': {}, 'FieldNames': ['Id', 'Name', 'State']}).get('Campaigns', []):
         states[str(c['Id'])] = {'name': c['Name'], 'state': c['State']}
+    if not states:
+        sys.exit(f'В аккаунте {cur.get("Login", LOGIN or "—")} нет ни одной кампании — запись отменена, чтобы не затереть данные.\n'
+                 '  → кампании, вероятно, в другом логине: укажите его в секрете YANDEX_DIRECT_LOGIN '
+                 '(у токена должен быть доступ к этому кабинету) или выпустите токен под логином кабинета')
 
     rows = report(['CampaignId', 'CampaignName', 'Impressions', 'Clicks', 'Cost', 'Conversions'],
                   q_from.isoformat(), end.isoformat(), 'q')
@@ -218,7 +222,14 @@ def main():
     if old.get('campaigns') and old.get('source') != 'yandex-direct-api':
         payload.setdefault('backups', {})[f'{pkey}.yandex.{date.today().isoformat()}'] = old
         print('  прежние ручные данные сохранены в backups')
-    pf = {str(c.get('name', '')).strip().lower(): c.get('planfix_leads', 0) for c in old.get('campaigns', [])}
+    # Planfix-лиды: из текущих данных, а если их там нет — из последней ручной копии в backups
+    pf = {}
+    bk = sorted(k for k in (payload.get('backups') or {}) if k.startswith(f'{pkey}.yandex.'))
+    for src in ([payload['backups'][bk[-1]]] if bk else []) + [old]:
+        for c in (src or {}).get('campaigns', []):
+            n = str(c.get('name', '')).strip().lower()
+            if c.get('planfix_leads') or n not in pf:
+                pf[n] = c.get('planfix_leads', 0)
     for c in cl:
         c['planfix_leads'] = pf.get(c['name'].lower(), 0)
     period['yandex'] = {
