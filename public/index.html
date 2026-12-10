@@ -1262,6 +1262,7 @@ function hrUrl(){return (SETTINGS&&SETTINGS.hashrate_url)||''}
 function fnx(v){return Math.round(+v||0).toLocaleString('ru-RU')}
 function fmtHR(v){return fnx(v)+' TH/s'}
 function pctTxt(a,b){if(!b)return'—';const p=(a-b)/b*100;return`<span style="color:${p>=0?'var(--ok300)':'var(--err300)'}">${p>=0?'+':''}${p.toFixed(1)}%</span>`}
+function pctTH(a,b,br){if(!b)return'—';return pctTxt(a,b)+(br?'<div style="font-size:.55em;margin-top:4px">':' <span class="xcount">')+dTxt(Math.round(a-b),' TH/s')+(br?'</div>':'</span>')}
 function dTxt(v,unit=''){v=+v||0;return`<span style="color:${v>0?'var(--ok300)':v<0?'var(--err300)':'var(--txt-m)'}">${v>0?'+':''}${fnx(v)}${unit}</span>`}
 function ruDate(s){return s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'—'}
 
@@ -1343,7 +1344,7 @@ function renderHR(){
   let h=head+`<div class="stabs">${Object.entries(gl).map(([k,t])=>`<button class="stab${k===g?' on':''}" onclick="HR.gran='${k}';renderHR()">${t}</button>`).join('')}
     <span class="xcount" style="align-self:center;margin-left:8px">данные по ${ruDate(lastDay)} · хешрейт видимый (devfee), TH/s</span></div>`;
   h+=`<div class="kg">${kc('Ср. хешрейт · '+perLabel(cur.k,g)+(partial?` (${cur.days} из ${cur.len} дн.)`:''),fmtHR(cur.ahs),'cm')}
-    ${kc('К пред. периоду',prev?pctTxt(cur.ahs,prev.ahs):'—','cs')}${kc('К году ранее',ya?pctTxt(cur.ahs,ya.ahs):'—','ci')}
+    ${kc('К пред. периоду',prev?pctTH(cur.ahs,prev.ahs,1):'—','cs')}${kc('К году ранее',ya?pctTH(cur.ahs,ya.ahs,1):'—','ci')}
     ${kc('Устройств сейчас',fnx(cur.dsEnd),'ci')}${kc('Изм. устройств за период',dTxt(cur.dsEnd-cur.dsStart),'cw')}${kc('Ср. устройств',fnx(cur.ads)+(prev?' '+pctTxt(cur.ads,prev.ads):''),'cs')}</div>`;
   h+=`<div class="cg"><div class="cc"><div class="ct">Средний хешрейт по моделям, TH/s · ${gl[g].toLowerCase()}</div><div class="cw" style="height:240px"><canvas id="hr-c1"></canvas></div></div>
     <div class="cc"><div class="ct">По дням · последние 90 дней</div><div class="cw" style="height:240px"><canvas id="hr-c2"></canvas></div></div></div>`;
@@ -1352,14 +1353,14 @@ function renderHR(){
   h+=`<div class="tw"><div class="th2"><span class="tt">Сравнение · ${gl[g].toLowerCase()}</span><div class="xbar"><button class="btn-sm" onclick="hrExport()">CSV</button></div></div><div class="tov"><table><thead><tr>
     <th>Период</th><th>Дней</th><th>Ср. хешрейт</th><th>К пред.</th><th>К году ранее</th><th>Ср. устройств</th><th>К пред.</th><th>Устройств на конец</th><th>Изм. за период</th></tr></thead><tbody>
     ${last.map(p=>{const i=P.indexOf(p),pp=P[i-1],y=byK.get(yearAgo(p.k,g));return`<tr><td style="white-space:nowrap">${perLabel(p.k,g)}</td><td class="tmono">${p.days}${p.days<p.len?'<span class="xcount">/'+p.len+'</span>':''}</td>
-    <td class="tmono">${fmtHR(p.ahs)}</td><td class="tmono">${pp?pctTxt(p.ahs,pp.ahs):'—'}</td><td class="tmono">${y?pctTxt(p.ahs,y.ahs):'—'}</td>
+    <td class="tmono">${fmtHR(p.ahs)}</td><td class="tmono" style="white-space:nowrap">${pp?pctTH(p.ahs,pp.ahs):'—'}</td><td class="tmono" style="white-space:nowrap">${y?pctTH(p.ahs,y.ahs):'—'}</td>
     <td class="tmono">${fnx(p.ads)}</td><td class="tmono">${pp?dTxt(Math.round(p.ads-pp.ads)):'—'}</td><td class="tmono">${fnx(p.dsEnd)}</td><td class="tmono">${dTxt(p.dsEnd-p.dsStart)}</td></tr>`}).join('')}</tbody></table></div></div>`;
   // модели: текущий vs предыдущий
   h+=`<div class="tw"><div class="th2"><span class="tt">Модели · ${perLabel(cur.k,g)} vs ${prev?perLabel(prev.k,g):'—'}</span></div><div class="tov"><table><thead><tr>
     <th>Модель</th><th>Ср. хешрейт</th><th>Было</th><th>Изм.</th><th>Доля</th><th>Ср. устройств</th><th>Было</th><th>Подкл. / откл. (ср.)</th><th>На начало</th><th>На конец</th><th>Изм. за период</th></tr></thead><tbody>
     ${daily.models.map((m,i)=>{if(!cur.ahr[i]&&!(prev&&prev.ahr[i])&&!cur.devEnd[i]&&!cur.devStart[i])return'';
       return`<tr><td><span class="chdot" style="background:${HR_COLORS[i%HR_COLORS.length]};display:inline-block;width:8px;height:8px;margin-right:6px"></span>${esc(m)}</td>
-      <td class="tmono">${fmtHR(cur.ahr[i])}</td><td class="tmono">${prev?fmtHR(prev.ahr[i]):'—'}</td><td class="tmono">${prev?pctTxt(cur.ahr[i],prev.ahr[i]):'—'}</td>
+      <td class="tmono">${fmtHR(cur.ahr[i])}</td><td class="tmono">${prev?fmtHR(prev.ahr[i]):'—'}</td><td class="tmono" style="white-space:nowrap">${prev?pctTH(cur.ahr[i],prev.ahr[i]):'—'}</td>
       <td class="tmono">${cur.ahs?(cur.ahr[i]/cur.ahs*100).toFixed(1)+'%':'—'}</td><td class="tmono">${fnx(cur.adv[i])}</td><td class="tmono">${prev?fnx(prev.adv[i]):'—'}</td><td class="tmono">${prev?dTxt(Math.round(cur.adv[i]-prev.adv[i])):'—'}</td><td class="tmono">${fnx(cur.devStart[i])}</td><td class="tmono">${fnx(cur.devEnd[i])}</td><td class="tmono">${dTxt(cur.devEnd[i]-cur.devStart[i])}</td></tr>`}).join('')}
     </tbody></table></div></div>`;
   // крупнейшие изменения устройств по дням в текущем периоде
