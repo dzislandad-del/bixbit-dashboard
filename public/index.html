@@ -1276,25 +1276,35 @@ async function saveSetting(k,v){
 async function hrSetUrl(){
   const v=(document.getElementById('hr-url-inp')?.value||'').trim();
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(v)){alert('Вставьте URL веб-приложения вида https://script.google.com/macros/s/…/exec');return}
-  if(await saveSetting('hashrate_url',v)){HR.data=null;hrLoad(true)}
+  if(await saveSetting('hashrate_url',v)){HR.cache={};HR.data=null;hrLoad(true)}
 }
 
-async function hrLoad(force){
-  if(!hrUrl()){renderHR();return}
-  if(HR.loading)return;
-  if(!force&&HR.data&&HR.data.source===HR.src&&Date.now()-HR.at<15*60e3){renderHR();return}
-  HR.loading=true;HR.err='';renderHRStatus();
+/* кэш по источникам: переключение мгновенное, остальные источники подгружаются фоном */
+HR.cache={};HR.pend={};HR.errs={};
+function hrShow(){const c=HR.cache[HR.src];HR.data=c?c.d:null;HR.at=c?c.at:0;HR.loading=!!HR.pend[HR.src];HR.err=HR.errs[HR.src]||''}
+function hrSwitch(s){HR.src=s;hrShow();renderHR();hrLoad(false)}
+async function hrFetch(src){
   const go=async()=>{const t=sessionStorage.getItem('sbt')||'';
-    const r=await fetch(hrUrl()+'?source='+encodeURIComponent(HR.src)+'&token='+encodeURIComponent(t)+'&_='+Date.now());
+    const r=await fetch(hrUrl()+'?source='+encodeURIComponent(src)+'&token='+encodeURIComponent(t)+'&_='+Date.now());
     return r.json()};
-  try{
-    let d=await go();
-    if(d.error==='auth'&&await sbRefresh())d=await go();
-    if(d.error)throw new Error(d.error==='auth'?'Сессия истекла — выйдите и войдите в дашборд заново':d.message||d.error);
-    HR.data=d;HR.at=Date.now();
-  }catch(e){HR.err=String(e.message||e)}
-  HR.loading=false;renderHR()
+  let d=await go();
+  if(d.error==='auth'&&await sbRefresh())d=await go();
+  if(d.error)throw new Error(d.error==='auth'?'Сессия истекла — выйдите и войдите в дашборд заново':d.message||d.error);
+  return d}
+async function hrLoad(force,src){
+  if(!hrUrl()){renderHR();return}
+  src=src||HR.src;const bg=src!==HR.src,c=HR.cache[src];
+  if(!force&&c&&Date.now()-c.at<15*60e3){if(!bg){hrShow();renderHR()}return}
+  if(HR.pend[src])return;
+  HR.pend[src]=true;delete HR.errs[src];if(!bg){hrShow();renderHRStatus()}
+  try{const d=await hrFetch(src);HR.cache[src]={d,at:Date.now()}}
+  catch(e){HR.errs[src]=String(e.message||e)}
+  HR.pend[src]=false;
+  if(src===HR.src&&curTab==='hashrate'){hrShow();renderHR()}
+  if(!bg&&HR.cache[src])hrPrefetch(force)
 }
+function hrPrefetch(force){const list=(HR.data&&HR.data.sources)||['Site','Yandex','Cormint','Other','All'];
+  list.filter(s=>s!==HR.src).forEach((s,i)=>setTimeout(()=>hrLoad(force,s),300*i))}
 function hrAuto(){clearInterval(HR.timer);HR.timer=setInterval(()=>{if(curTab==='hashrate'&&!document.hidden)hrLoad(true)},15*60e3)}
 
 /* ── агрегация по периодам ── */
@@ -1333,7 +1343,7 @@ function renderHR(){
     <div style="display:flex;gap:8px;padding:0 16px 16px"><input id="hr-url-inp" class="xsearch" style="flex:1" placeholder="https://script.google.com/macros/s/…/exec"><button class="btn-acc-sm" onclick="hrSetUrl()">Подключить</button></div></div>`;return}
   const d=HR.data,sources=(d&&d.sources)||['Site','Yandex','Cormint','Other','All'];
   const head=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
-    <div class="stabs" style="margin:0">${sources.map(s=>`<button class="stab${s===HR.src?' on':''}" onclick="HR.src='${s}';hrLoad(true)">${s==='All'?'Все источники':s}</button>`).join('')}</div>
+    <div class="stabs" style="margin:0">${sources.map(s=>`<button class="stab${s===HR.src?' on':''}" onclick="hrSwitch('${s}')">${s==='All'?'Все источники':s}</button>`).join('')}</div>
     <span class="fspc"></span><span class="xcount" id="hr-status"></span>
     <button class="btn-sm" onclick="hrLoad(true)">↺ Обновить хешрейт</button></div>`;
   if(!d||!d.daily||!d.daily.rows.length){root.innerHTML=head+`<div class="tw"><div class="empty">${HR.loading?'Загрузка данных из таблицы…':HR.err?'Не удалось загрузить данные':'Нет данных'}</div></div>`;renderHRStatus();return}
