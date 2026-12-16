@@ -1380,6 +1380,7 @@ function renderHR(){
   h+=`<div class="tw"><div class="th2"><span class="tt">Устройства: крупнейшие изменения за день · ${perLabel(cur.k,g)}</span></div><div class="tov"><table><thead><tr><th>Дата</th><th>Модель</th><th>Было</th><th>Стало</th><th>Изменение</th></tr></thead><tbody>
     ${ev.slice(0,12).map(e=>`<tr><td class="tmono">${ruDate(e.d)}</td><td>${esc(e.m)}</td><td class="tmono">${fnx(e.from)}</td><td class="tmono">${fnx(e.to)}</td><td class="tmono">${dTxt(e.dlt)} ${e.dlt>0?'подключились':'отключились'}</td></tr>`).join('')||'<tr><td colspan="5"><div class="empty">Изменений нет</div></td></tr>'}
     </tbody></table></div></div>`;
+  h+=renderHRSite(d.clients);
   h+=renderHRClients(d.clients);
   root.innerHTML=h;renderHRStatus();
   // графики
@@ -1392,7 +1393,44 @@ function renderHR(){
     {label:'Хешрейт, TH/s',data:r90.map(r=>Math.round(r[n+1])),borderColor:'#c8417e',backgroundColor:'transparent',tension:.25,pointRadius:0,yAxisID:'y'},
     {label:'Устройств',data:r90.map(r=>Math.round(r[2*n+2])),borderColor:'#4285F4',backgroundColor:'transparent',tension:.25,pointRadius:0,yAxisID:'y1'}]},
     options:co({scales:{y:{position:'left',ticks:{color:'#808080'},grid:{color:'#262525'}},y1:{position:'right',ticks:{color:'#808080'},grid:{display:false}},x:{ticks:{color:'#808080',maxTicksLimit:10},grid:{display:false}}}})});
+  hrSiteCharts(d.clients);
 }
+/* ── воркеры site… (лист «Клиенты», имя содержит «site») ── */
+HR.siteSort='h2';HR.siteAll=false;
+function hrSiteRows(c){return(c&&c.rows||[]).filter(r=>/site/i.test(r.id))}
+function hrSiteStatus(r,c){const nw=r.first&&c.d1&&r.first>c.d1;
+  return nw?['Новый','var(--ok300)']:!r.h2&&r.h1?['Отключился','var(--err300)']:!r.h1&&r.h2?['Подключился','var(--ok300)']:r.h2>r.h1?['Вырос','var(--ok300)']:r.h2<r.h1?['Снизил','var(--err300)']:['Без изм.','var(--txt-m)']}
+function renderHRSite(c){
+  const R=hrSiteRows(c);if(!R.length)return'';
+  const ms=c.models||[],t1=R.reduce((a,r)=>a+r.h1,0),t2=R.reduce((a,r)=>a+r.h2,0),all2=c.rows.reduce((a,r)=>a+r.h2,0);
+  const act=R.filter(r=>r.h2>0).length,up=R.filter(r=>r.h1>0&&r.h2>r.h1).length,dn=R.filter(r=>r.h1>0&&r.h2<r.h1).length;
+  const k=HR.siteSort,L=R.slice().sort((a,b)=>k==='d'?Math.abs(b.h2-b.h1)-Math.abs(a.h2-a.h1):k==='id'?a.id.localeCompare(b.id):b[k]-a[k]);
+  const top=R.slice().sort((a,b)=>b.h2-a.h2)[0],idle=L.filter(r=>!r.h1&&!r.h2),LV=HR.siteAll?L:L.filter(r=>r.h1||r.h2);
+  const th=(key,t)=>`<th style="cursor:pointer" onclick="HR.siteSort='${key}';renderHR()">${t}${k===key?' ↓':''}</th>`;
+  return`<div class="ywm-h">Воркеры site <small>лист «Клиенты» · воркеры с «site» в имени · ${ruDate(c.d1)} → ${ruDate(c.d2)}</small></div>
+  <div class="kg">${kc('Хешрейт site · '+ruDate(c.d2),fmtHR(t2),'cm')}${kc('К '+ruDate(c.d1),pctTH(t2,t1,1),'cs')}
+    ${kc('Доля в хешрейте клиентов',all2?(t2/all2*100).toFixed(1)+'%':'—','ci')}${kc('Активных воркеров',act+' <span class="xcount">из '+R.length+'</span>','ci')}
+    ${kc('Выросли / снизили',`<span style="color:var(--ok300)">${up}</span> / <span style="color:var(--err300)">${dn}</span>`,'cw')}${kc('Крупнейший',esc(top.id)+'<div style="font-size:.55em;margin-top:4px" class="xcount">'+fmtHR(top.h2)+'</div>','cs')}</div>
+  <div class="cg"><div class="cc"><div class="ct">Хешрейт по воркерам, TH/s · ${ruDate(c.d1)} vs ${ruDate(c.d2)}</div><div class="cw" style="height:${Math.max(240,R.filter(r=>r.h1||r.h2).length*22+40)}px"><canvas id="hr-s1"></canvas></div></div>
+    <div class="cc"><div class="ct">Модели в воркерах site · ${ruDate(c.d2)}, TH/s</div><div class="cw" style="height:${Math.max(240,R.filter(r=>r.h1||r.h2).length*22+40)}px"><canvas id="hr-s2"></canvas></div></div></div>
+  <div class="tw"><div class="th2"><span class="tt">Все воркеры site · ${R.length}</span>${idle.length?`<button class="btn-sm" style="margin-left:10px" onclick="HR.siteAll=!HR.siteAll;renderHR()">${HR.siteAll?'Скрыть':'Показать'} неактивные (0 на обе даты) · ${idle.length}</button>`:''}<span class="fspc"></span><button class="btn-sm" onclick="hrExportSite()">CSV</button></div>
+  <div class="tov"><table><thead><tr>${th('id','Воркер')}${th('p97','97 перцентиль')}${th('h1',ruDate(c.d1))}${th('h2',ruDate(c.d2))}${th('d','Изм.')}<th>Изм. %</th><th>Статус</th><th>Модели сейчас</th><th>Появился</th></tr></thead><tbody>
+  ${LV.map(r=>{const st=hrSiteStatus(r,c);return`<tr><td style="white-space:nowrap">${esc(r.id)}</td><td class="tmono">${fmtHR(r.p97)}</td><td class="tmono">${fmtHR(r.h1)}</td><td class="tmono">${fmtHR(r.h2)}</td>
+    <td class="tmono">${dTxt(r.h2-r.h1,' TH/s')}</td><td class="tmono">${r.h1?pctTxt(r.h2,r.h1):'—'}</td><td style="color:${st[1]};white-space:nowrap">${st[0]}</td>
+    <td style="font-size:11px">${r.m2.map((v,i)=>v?`${ms[i]} ${fnx(v)}`:'').filter(Boolean).join(' · ')||'—'}</td><td class="tmono">${ruDate(r.first)}</td></tr>`}).join('')}
+  <tr style="font-weight:600"><td>Итого</td><td></td><td class="tmono">${fmtHR(t1)}</td><td class="tmono">${fmtHR(t2)}</td><td class="tmono">${dTxt(t2-t1,' TH/s')}</td><td class="tmono">${pctTxt(t2,t1)}</td><td colspan="3"></td></tr>
+  </tbody></table></div></div>`}
+function hrSiteCharts(c){const R=hrSiteRows(c).filter(r=>r.h1||r.h2).sort((a,b)=>b.h2-a.h2);if(!R.length)return;const ms=c.models||[];
+  const ax={ticks:{color:'#808080',callback:v=>Math.round(v).toLocaleString('ru-RU')},grid:{color:'#262525'}},ay={ticks:{color:'#b0b0b0',font:{size:11}},grid:{display:false}};
+  dc('hr-s1');const e1=document.getElementById('hr-s1');
+  if(e1)charts['hr-s1']=new Chart(e1,{type:'bar',data:{labels:R.map(r=>r.id),datasets:[{label:ruDate(c.d1),data:R.map(r=>r.h1),backgroundColor:'#80808066',borderColor:'#808080',borderWidth:1},{label:ruDate(c.d2),data:R.map(r=>r.h2),backgroundColor:'#c8417e99',borderColor:'#c8417e',borderWidth:1}]},
+    options:co({indexAxis:'y',scales:{x:ax,y:ay}})});
+  dc('hr-s2');const e2=document.getElementById('hr-s2');
+  if(e2)charts['hr-s2']=new Chart(e2,{type:'bar',data:{labels:R.map(r=>r.id),datasets:ms.map((m,i)=>({label:m,data:R.map(r=>r.m2[i]||0),backgroundColor:HR_COLORS[i%HR_COLORS.length]+'99',borderColor:HR_COLORS[i%HR_COLORS.length],borderWidth:1,stack:'s'})).filter(ds=>ds.data.some(v=>v>0))},
+    options:co({indexAxis:'y',scales:{x:{...ax,stacked:true},y:{...ay,stacked:true}}})})}
+function hrExportSite(){const c=HR.data&&HR.data.clients;if(!c)return;
+  csvDownload(`bixbit-site-workers-${c.d1}_${c.d2}.csv`,['Воркер','97 перцентиль',c.d1,c.d2,'Изм. TH/s','Статус',...c.models.map(m=>m+' '+c.d2),'Появился'],
+    hrSiteRows(c).map(r=>[r.id,r.p97,r.h1,r.h2,r.h2-r.h1,hrSiteStatus(r,c)[0],...r.m2,r.first||'']))}
 function renderHRClients(c){
   if(!c||!c.rows)return'';
   const ms=c.models||[],mtxt=a=>a.map((v,i)=>v?`${ms[i]} ${fnx(v)}`:'').filter(Boolean).join(' · ')||'—';
