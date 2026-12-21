@@ -1,0 +1,54 @@
+name: Site GA4 Sync (весь сайт + ИИ-трафик → dashboard)
+
+# Ежедневно пишет показатели всего сайта из GA4 для отчёта Digital (план-отчёт → report.html):
+# сессии, просмотры, ключевые события, отказы; органика по поисковикам; переходы из ИИ-ассистентов;
+# разделы сайта (главная, AMS, прошивки, блог, документация, серверное направление, калькулятор).
+# Секреты те же, что у Organic Sync: GOOGLE_SA_JSON, SUPABASE_URL, SUPABASE_ANON_KEY (GA4_PROPERTY_ID — необязательно).
+
+on:
+  schedule:
+    - cron: "45 5 * * *"   # ежедневно 05:45 UTC (08:45 Минск), после Organic Sync
+  workflow_dispatch:
+    inputs:
+      quarter:
+        description: "Квартал, напр. 2026-Q3 (пусто = текущий)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Только посчитать и показать, ничего не записывать"
+        type: boolean
+        default: false
+
+concurrency:
+  group: supabase-dashboard-write
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Service account from secrets
+        env:
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SA_JSON" ]; then
+            echo "::error::Секрет GOOGLE_SA_JSON не задан в этом репозитории"; exit 1
+          fi
+          umask 077
+          printf '%s' "$GOOGLE_SA_JSON" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Sync site GA4 to Supabase
+        env:
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID || '320129421' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          QUARTER: ${{ github.event.inputs.quarter }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -o pipefail
+          ARGS=""
+          [ -n "$QUARTER" ] && ARGS="$ARGS --quarter $QUARTER"
+          [ "$DRY_RUN" = "true" ] && ARGS="$ARGS --dry-run"
+          python3 scripts/site_ga4_sync.py $ARGS | tee -a "$GITHUB_STEP_SUMMARY"
