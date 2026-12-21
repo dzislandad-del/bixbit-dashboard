@@ -33,6 +33,8 @@ SECTIONS = {
     "server": re.compile(LP + r"(?:products/server|data-centers)(?:/|$)"),
     "calc": re.compile(LP + r"calc(?:/|$)"),
 }
+ENGINES = [("google", r"google"), ("yandex", r"yandex|^ya\.ru|^ya$"), ("bing", r"bing"), ("duckduckgo", r"duckduckgo"),
+           ("yahoo", r"yahoo"), ("baidu", r"baidu"), ("ecosia", r"ecosia")]
 AI = [("chatgpt", r"chatgpt|openai"), ("gemini", r"gemini|bard"), ("claude", r"claude|anthropic"),
       ("perplexity", r"perplexity"), ("copilot", r"copilot"), ("deepseek", r"deepseek")]
 
@@ -99,12 +101,14 @@ def build(token, prop, start, end):
 
     src = ga4(token, prop, s, e, ["sessionSource", "sessionDefaultChannelGroup"],
               ["sessions", "totalUsers", "screenPageViews", "keyEvents"])
-    organic, ai = {}, {}
+    organic, ai, raw_org = {}, {}, {}
     F = ["sessions", "totalUsers", "screenPageViews", "keyEvents"]
     for r in src:
         source = (r.get("sessionSource") or "").lower()
         if r.get("sessionDefaultChannelGroup") == "Organic Search":
-            add(organic, source if source in ("google", "yandex", "bing", "duckduckgo", "yahoo", "baidu") else "other", r, F)
+            eng = next((n for n, rx in ENGINES if re.search(rx, source)), "other")
+            add(organic, eng, r, F)
+            add(raw_org, source, r, F)
         for name, rx in AI:
             if re.search(rx, source):
                 add(ai, name, r, F)
@@ -112,6 +116,7 @@ def build(token, prop, start, end):
     ren = lambda a: rnd({"sessions": a["sessions"], "users": a["totalUsers"], "views": a["screenPageViews"], "key_events": a["keyEvents"]})
     organic = {k: ren(v) for k, v in organic.items()}
     ai = {k: ren(v) for k, v in ai.items()}
+    organic_sources = sorted([dict(ren(v), source=k) for k, v in raw_org.items()], key=lambda x: -x["sessions"])[:15]
     ai_total = rnd({f: sum(v[f] for v in ai.values()) for f in ("sessions", "users", "views", "key_events")}) if ai else {}
 
     sec = {k: {"views": 0.0, "sessions": 0.0, "key_events": 0.0} for k in SECTIONS}
@@ -127,7 +132,7 @@ def build(token, prop, start, end):
                 sec[k]["sessions"] += r["sessions"]
                 sec[k]["key_events"] += r["keyEvents"]
     sections = {k: rnd(v) for k, v in sec.items()}
-    return {"range": {"from": s, "to": e}, "total": total, "channels": channels, "organic": organic,
+    return {"range": {"from": s, "to": e}, "total": total, "channels": channels, "organic": organic, "organic_sources": organic_sources,
             "ai": ai, "ai_total": ai_total, "sections": sections}
 
 
@@ -164,6 +169,7 @@ def main():
     print(f"  Весь сайт: сессии {t['sessions']}, пользователи {t['users']}, просмотры {t['views']}, "
           f"ключевые события {t['key_events']}, отказы {t['bounce']}%")
     print("  Органика: " + ", ".join(f"{k} {v['sessions']} сес. / {v['key_events']} соб." for k, v in sorted(data['organic'].items(), key=lambda x: -x[1]['sessions'])))
+    print("  Органика по источникам: " + ", ".join(f"{x['source']} {x['sessions']}" for x in data["organic_sources"]))
     print("  ИИ: " + (", ".join(f"{k} {v['users']} польз. / {v['views']} просм." for k, v in data['ai'].items()) or "нет переходов"))
     print("  Разделы: " + ", ".join(f"{k} {v['views']} просм. / {v['sessions']} сес." for k, v in data['sections'].items()))
     if a.dry_run:
