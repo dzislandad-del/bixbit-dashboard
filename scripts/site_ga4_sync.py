@@ -28,6 +28,7 @@ SECTIONS = {
     "home": re.compile(r"^/(?:(?:ru|en|es)/?)?$"),
     "ams": re.compile(LP + r"ams(?:/|$)"),
     "firmwares": re.compile(LP + r"firmwares(?:/|$)"),
+    "firmwares_hub": re.compile(LP + r"firmwares/?$"),
     "blog": re.compile(LP + r"blog(?:/|$)"),
     "documentation": re.compile(LP + r"documentation(?:/|$)"),
     "server": re.compile(LP + r"(?:products/server|data-centers)(?:/|$)"),
