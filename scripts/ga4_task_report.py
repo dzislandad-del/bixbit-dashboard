@@ -86,7 +86,10 @@ def main():
                    flt={"filter": {"fieldName": "pageTitle", "stringFilter": {"matchType": "CONTAINS", "value": "404"}}})
         r["title_404_views"] = round(sum(x["screenPageViews"] for x in t404))
         out[q] = r
-    print("GA4JSON " + json.dumps(out, ensure_ascii=False))
+    import base64
+    b = base64.b64encode(json.dumps(out, ensure_ascii=False).encode()).decode()
+    for i in range(0, len(b), 600):
+        print(f"GA4B64 {i // 600:04d} {b[i:i + 600]}")
 
 
 if __name__ == "__main__":
