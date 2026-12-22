@@ -1,0 +1,27 @@
+{
+ "pulled_at": "2026-12-22T10:55:12",
+ "host": {
+  "host_id": "https:bixbit.io:443",
+  "verified": true,
+  "main_mirror": null,
+  "ascii_host_url": "https://bixbit.io/",
+  "unicode_host_url": "https://bixbit.io/"
+ },
+ "report": "insearch",
+ "window": [
+  "2026-12-08",
+  "2026-12-22"
+ ],
+ "data": {
+  "history": [
+   {
+    "date": "2026-12-14T17:30:01.923+03:00",
+    "value": 1186
+   },
+   {
+    "date": "2026-12-21T10:00:02.565+03:00",
+    "value": 1127
+   }
+  ]
+ }
+}
