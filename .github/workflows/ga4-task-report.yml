@@ -1,0 +1,25 @@
+name: GA4 Task Report (разовая сводка для план-отчёта)
+
+# Ручной запуск: агрегированная сводка GA4 Q4 против Q3 по страницам и событиям для фактов задач «Сайт».
+# Ничего не записывает, результат — в логе шага.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Service account from secrets
+        env:
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+        run: |
+          umask 077
+          printf '%s' "$GOOGLE_SA_JSON" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: GA4 report
+        env:
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID || '320129421' }}
+        run: python3 scripts/ga4_task_report.py
