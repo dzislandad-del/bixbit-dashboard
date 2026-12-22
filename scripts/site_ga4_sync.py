@@ -8,7 +8,9 @@
   ai        — переходы из ИИ-ассистентов (ChatGPT, Gemini, Claude, Perplexity, Copilot, DeepSeek):
               сессии, пользователи, просмотры, ключевые события
   sections  — разделы сайта (главная, AMS, прошивки, блог, документация, серверное направление,
-              калькулятор): просмотры (pagePath) и сессии / ключевые события (landingPage)
+              калькулятор, о компании, контакты, ES-версия, главные EN/RU): просмотры (pagePath)
+              и сессии / ключевые события (landingPage)
+  countries — Россия, Беларусь, Казахстан: сессии, пользователи, ключевые события
 
 Остальные данные дашборда не меняются. Запуск:
   ./scripts/site_ga4_sync.py                     # текущий квартал
@@ -33,6 +35,11 @@ SECTIONS = {
     "documentation": re.compile(LP + r"documentation(?:/|$)"),
     "server": re.compile(LP + r"(?:products/server|data-centers)(?:/|$)"),
     "calc": re.compile(LP + r"calc(?:/|$)"),
+    "about": re.compile(LP + r"about(?:/|$)"),
+    "contacts": re.compile(LP + r"contacts?(?:/|$)"),
+    "es": re.compile(r"^/es(?:/|$)"),
+    "home_en": re.compile(r"^/en/?$"),
+    "home_ru": re.compile(r"^/(?:ru/?)?$"),
 }
 ENGINES = [("google", r"google"), ("yandex", r"yandex|^ya\.ru|^ya$"), ("bing", r"bing"), ("duckduckgo", r"duckduckgo"),
            ("yahoo", r"yahoo"), ("baidu", r"baidu"), ("ecosia", r"ecosia")]
@@ -133,8 +140,12 @@ def build(token, prop, start, end):
                 sec[k]["sessions"] += r["sessions"]
                 sec[k]["key_events"] += r["keyEvents"]
     sections = {k: rnd(v) for k, v in sec.items()}
+    countries = {}
+    for r in ga4(token, prop, s, e, ["country"], ["sessions", "totalUsers", "keyEvents"],
+                 flt={"filter": {"fieldName": "country", "inListFilter": {"values": ["Russia", "Belarus", "Kazakhstan"]}}}):
+        countries[r["country"].lower()] = rnd({"sessions": r["sessions"], "users": r["totalUsers"], "key_events": r["keyEvents"]})
     return {"range": {"from": s, "to": e}, "total": total, "channels": channels, "organic": organic, "organic_sources": organic_sources,
-            "ai": ai, "ai_total": ai_total, "sections": sections}
+            "ai": ai, "ai_total": ai_total, "sections": sections, "countries": countries}
 
 
 def sb_headers(key):
