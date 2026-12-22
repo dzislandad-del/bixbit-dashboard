@@ -114,7 +114,7 @@ def gsc_pages(token, site, start, end):
 def ga4_landing(token, prop, start, end):
     body = {"dateRanges": [{"startDate": start, "endDate": end}],
             "dimensions": [{"name": "landingPage"}],
-            "metrics": [{"name": m} for m in ("sessions", "averageSessionDuration", "bounceRate", "keyEvents")],
+            "metrics": [{"name": m} for m in ("sessions", "activeUsers", "userEngagementDuration", "bounceRate", "keyEvents")],
             "dimensionFilter": {"andGroup": {"expressions": [
                 {"filter": {"fieldName": "sessionDefaultChannelGroup", "stringFilter": {"value": "Organic Search"}}},
                 {"filter": {"fieldName": "sessionSource", "stringFilter": {"value": "google"}}}]}},
@@ -126,8 +126,8 @@ def ga4_landing(token, prop, start, end):
     out = []
     for r in d.get("rows", []):
         lp = r["dimensionValues"][0]["value"]
-        s, dur, br, ke = (float(v["value"]) for v in r["metricValues"])
-        out.append({"page": lp, "sessions": s, "duration": dur, "bounce": br, "conversions": ke})
+        s, au, eng, br, ke = (float(v["value"]) for v in r["metricValues"])
+        out.append({"page": lp, "sessions": s, "users": au, "engagement": eng, "bounce": br, "conversions": ke})
     return out
 
 
@@ -135,7 +135,7 @@ def ga4_geo(token, prop, start, end):
     """Органика (все поисковики) по странам × посадочным страницам → агрегируем по языку."""
     body = {"dateRanges": [{"startDate": start, "endDate": end}],
             "dimensions": [{"name": "country"}, {"name": "countryId"}, {"name": "landingPage"}],
-            "metrics": [{"name": m} for m in ("sessions", "totalUsers", "averageSessionDuration", "bounceRate", "keyEvents")],
+            "metrics": [{"name": m} for m in ("sessions", "totalUsers", "activeUsers", "userEngagementDuration", "bounceRate", "keyEvents")],
             "dimensionFilter": {"filter": {"fieldName": "sessionDefaultChannelGroup", "stringFilter": {"value": "Organic Search"}}},
             "limit": 250000}
     req = urllib.request.Request(f"https://analyticsdata.googleapis.com/v1beta/properties/{prop}:runReport",
@@ -145,35 +145,92 @@ def ga4_geo(token, prop, start, end):
     acc = {lg: {} for lg in LANGS}
     for r in d.get("rows", []):
         country, code, lp = (v["value"] for v in r["dimensionValues"])
-        s_, u, dur, br, ke = (float(v["value"]) for v in r["metricValues"])
+        s_, u, au, eng, br, ke = (float(v["value"]) for v in r["metricValues"])
         lg = lang_of(lp) if lp not in ("(not set)", "") else None
         if not lg:
             continue
         a = acc[lg].setdefault(code or country, {"country": country, "code": code if code != "(not set)" else "",
-                                                  "sessions": 0, "users": 0, "dur": 0, "bounce": 0, "conversions": 0})
-        a["sessions"] += s_; a["users"] += u; a["dur"] += dur * s_; a["bounce"] += br * s_; a["conversions"] += ke
+                                                  "sessions": 0, "users": 0, "active": 0, "dur": 0, "bounce": 0, "conversions": 0})
+        a["sessions"] += s_; a["users"] += u; a["active"] += au; a["dur"] += eng; a["bounce"] += br * s_; a["conversions"] += ke
     out = {}
     for lg in LANGS:
         rows = []
         for a in acc[lg].values():
             n = a["sessions"]
             rows.append({"country": a["country"], "code": a["code"], "sessions": int(n), "users": int(a["users"]),
-                         "avgTime": fmt_time(a["dur"] / n if n else 0),
+                         "avgTime": fmt_time(a["dur"] / a["active"] if a["active"] else 0),
                          "bounceRate": round(a["bounce"] / n * 100, 1) if n else 0,
                          "conversions": int(round(a["conversions"]))})
         out[lg] = sorted(rows, key=lambda x: -x["sessions"])
     return out
 
 
-def build_organic(gsc, ga4):
+def month_ranges(start, end):
+    """[(YYYY-MM, первый день, последний день)] в пределах start..end включительно."""
+    out, d = [], start
+    while d <= end:
+        nxt = dt.date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+        out.append((d.strftime("%Y-%m"), d, min(end, nxt - dt.timedelta(days=1))))
+        d = nxt
+    return out
+
+
+def lang_filter(lg):
+    def rx(v):
+        return {"filter": {"fieldName": "landingPage", "stringFilter": {"matchType": "PARTIAL_REGEXP", "value": v}}}
+    if lg == "en":
+        return {"notExpression": rx(r"^/(ru|es)(/|$)|^\(not set\)$|^$")}
+    return rx(rf"^/{lg}(/|$)")
+
+
+def ga4_lang(token, prop, lg, start, end):
+    """Итог и месяцы по языку из органики Google. Время — среднее время взаимодействия на активного
+    пользователя, как в отчётах GA4 (а не длительность сеанса). Итог считает сам GA4 (TOTAL):
+    складывать пользователей по страницам или месяцам нельзя — они повторяются."""
+    body = {"dateRanges": [{"startDate": start, "endDate": end}],
+            "dimensions": [{"name": "yearMonth"}],
+            "metrics": [{"name": m} for m in ("activeUsers", "userEngagementDuration", "bounceRate", "keyEvents")],
+            "metricAggregations": ["TOTAL"],
+            "dimensionFilter": {"andGroup": {"expressions": [
+                {"filter": {"fieldName": "sessionDefaultChannelGroup", "stringFilter": {"value": "Organic Search"}}},
+                {"filter": {"fieldName": "sessionSource", "stringFilter": {"value": "google"}}},
+                lang_filter(lg)]}}}
+    req = urllib.request.Request(f"https://analyticsdata.googleapis.com/v1beta/properties/{prop}:runReport",
+                                 data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    d = http_json(req, f"GA4 API ({lg})") or {}
+
+    def vals(r):
+        au, eng, br, ke = (float(v["value"]) for v in r["metricValues"])
+        return {"time_on_site": fmt_time(eng / au if au else 0), "bounce": round(br * 100, 1), "conversions": int(round(ke))}
+    zero = {"time_on_site": "0:00", "bounce": 0, "conversions": 0}
+    total = vals(d["totals"][0]) if d.get("totals") and d["totals"][0].get("metricValues") else zero
+    months = {}
+    for r in d.get("rows", []):
+        ym = r["dimensionValues"][0]["value"]
+        months[f"{ym[:4]}-{ym[4:]}"] = vals(r)
+    return {"total": total, "months": months}
+
+
+def build_monthly(gsc_by_month, ga_lang):
+    """→ {lang: [{month, impressions, clicks, bounce, time_on_site, conversions}]}"""
+    zero = {"time_on_site": "0:00", "bounce": 0, "conversions": 0}
+    return {lg: [{"month": m,
+                  "impressions": int(sum(r["impressions"] for r in rows if lang_of(r["page"]) == lg)),
+                  "clicks": int(sum(r["clicks"] for r in rows if lang_of(r["page"]) == lg)),
+                  **ga_lang[lg]["months"].get(m, zero)} for m, rows in gsc_by_month] for lg in LANGS}
+
+
+def build_organic(gsc, ga4, ga_lang):
     """→ {lang: {"google": {...}, "pages": [...]}}"""
     ga_by_path = {}
     for r in ga4:
         if r["page"] in ("(not set)", ""):
             continue
-        a = ga_by_path.setdefault(norm_path(r["page"]), {"sessions": 0, "dur": 0, "bounce": 0, "conv": 0})
+        a = ga_by_path.setdefault(norm_path(r["page"]), {"sessions": 0, "users": 0, "dur": 0, "bounce": 0, "conv": 0})
         a["sessions"] += r["sessions"]
-        a["dur"] += r["duration"] * r["sessions"]
+        a["users"] += r["users"]
+        a["dur"] += r["engagement"]
         a["bounce"] += r["bounce"] * r["sessions"]
         a["conv"] += r["conversions"]
 
@@ -181,13 +238,10 @@ def build_organic(gsc, ga4):
     for lg in LANGS:
         g_rows = [r for r in gsc if lang_of(r["page"]) == lg]
         a_rows = {p: v for p, v in ga_by_path.items() if lang_of(p) == lg}
-        sess = sum(v["sessions"] for v in a_rows.values())
         google = {
             "impressions": int(sum(r["impressions"] for r in g_rows)),
             "clicks": int(sum(r["clicks"] for r in g_rows)),
-            "time_on_site": fmt_time(sum(v["dur"] for v in a_rows.values()) / sess if sess else 0),
-            "bounce": round(sum(v["bounce"] for v in a_rows.values()) / sess * 100, 1) if sess else 0,
-            "conversions": int(sum(v["conv"] for v in a_rows.values())),
+            **ga_lang[lg]["total"],
         }
         pages = []
         for r in sorted(g_rows, key=lambda x: (-x["clicks"], -x["impressions"]))[:10]:
@@ -195,7 +249,7 @@ def build_organic(gsc, ga4):
             pg = {"url": r["page"], "clicks": int(r["clicks"]), "impressions": int(r["impressions"]),
                   "pos": round(r["position"], 1)}
             if a and a["sessions"]:
-                pg.update(avgTime=fmt_time(a["dur"] / a["sessions"]),
+                pg.update(avgTime=fmt_time(a["dur"] / a["users"] if a["users"] else 0),
                           bounceRate=round(a["bounce"] / a["sessions"] * 100, 1),
                           conversions=int(a["conv"]))
             pages.append(pg)
@@ -205,7 +259,7 @@ def build_organic(gsc, ga4):
             n = a.get("sessions", 0)
             allp.append({"url": r["page"], "impressions": int(r["impressions"]), "clicks": int(r["clicks"]),
                          "position": round(r["position"], 1), "sessions": int(n),
-                         "avgTime": fmt_time(a["dur"] / n) if n else "",
+                         "avgTime": fmt_time(a["dur"] / a["users"]) if a.get("users") else "",
                          "bounceRate": round(a["bounce"] / n * 100, 1) if n else None,
                          "conversions": int(a.get("conv", 0))})
         res[lg] = {"google": google, "pages": pages, "pages_all": allp}
@@ -284,7 +338,11 @@ def main():
     tok_ga = google_token(env["GOOGLE_APPLICATION_CREDENTIALS"], ["https://www.googleapis.com/auth/analytics.readonly"])
     gsc = gsc_pages(tok_gsc, env["GSC_SITE_URL"], q_start.isoformat(), gsc_end.isoformat())
     ga4 = ga4_landing(tok_ga, env["GA4_PROPERTY_ID"], q_start.isoformat(), ga_end.isoformat())
-    built = build_organic(gsc, ga4)
+    prop = env["GA4_PROPERTY_ID"]
+    ga_lang = {lg: ga4_lang(tok_ga, prop, lg, q_start.isoformat(), ga_end.isoformat()) for lg in LANGS}
+    monthly = build_monthly([(m, gsc_pages(tok_gsc, env["GSC_SITE_URL"], a_.isoformat(), b_.isoformat()))
+                             for m, a_, b_ in month_ranges(q_start, gsc_end)], ga_lang)
+    built = build_organic(gsc, ga4, ga_lang)
     geo = ga4_geo(tok_ga, env["GA4_PROPERTY_ID"], q_start.isoformat(), ga_end.isoformat())
 
     print(f"Период {pkey}: GSC {q_start}..{gsc_end} ({len(gsc)} страниц), GA4 {q_start}..{ga_end} ({len(ga4)} строк)")
@@ -293,6 +351,8 @@ def main():
         print(f"  {lg.upper()}: показы {g['impressions']}, клики {g['clicks']}, время {g['time_on_site']}, "
               f"отказы {g['bounce']}%, конверсии {g['conversions']}, страниц {len(built[lg]['pages_all'])}, "
               f"стран {len(geo[lg])}" + (f" (топ: {geo[lg][0]['country']} {geo[lg][0]['sessions']})" if geo[lg] else ""))
+        for x in monthly[lg]:
+            print(f"     {x['month']}: показы {x['impressions']}, клики {x['clicks']}, время {x['time_on_site']}, отказы {x['bounce']}%")
     if a.dry_run:
         print("dry-run: в Supabase ничего не записано")
         return
@@ -308,6 +368,7 @@ def main():
         cur = org.setdefault(lg, {})
         cur["pages_all"] = built[lg]["pages_all"]
         cur["countries"] = geo[lg]
+        cur["monthly"] = monthly[lg]
         if a.extras_only:
             cur["extras_synced"] = {"gsc_end": gsc_end.isoformat(), "ga4_end": ga_end.isoformat(), "at": synced}
             continue

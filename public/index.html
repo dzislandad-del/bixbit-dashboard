@@ -488,7 +488,7 @@ th.srt.on{color:var(--txt)}
         <div class="cc"><div class="ct">Бюджет по каналам</div><div class="cw"><canvas id="all-c1"></canvas></div></div>
         <div class="cc"><div class="ct">Конверсии по каналам</div><div class="cw"><canvas id="all-c2"></canvas></div></div>
       </div>
-      <div class="cc" style="margin-bottom:20px"><div class="ct">Клики по каналам — динамика</div><div class="cw" style="height:160px"><canvas id="all-c3"></canvas></div></div>
+      <div class="cc" style="margin-bottom:20px"><div class="ct">Клики по каналам — по кварталам</div><div class="cw" style="height:160px"><canvas id="all-c3"></canvas></div></div>
     </div>
 
     <!-- ═══ ORGANIC ═══ -->
@@ -503,7 +503,7 @@ th.srt.on{color:var(--txt)}
         <div class="kg" id="oru-kpi"></div>
         <div class="tw" id="oru-src"></div>
         <div id="oru-ywm"></div>
-        <div class="cg"><div class="cc"><div class="ct">Показы и клики · bixbit.io/ru</div><div class="cw"><canvas id="oru-c1"></canvas></div></div><div class="cc"><div class="ct">Отказы % / Время на сайте</div><div class="cw"><canvas id="oru-c2"></canvas></div></div></div>
+        <div class="cg"><div class="cc"><div class="ct">Показы и клики Google по месяцам · bixbit.io/ru</div><div class="cw"><canvas id="oru-c1"></canvas></div></div><div class="cc"><div class="ct">Отказы % / Время взаимодействия по месяцам (Google)</div><div class="cw"><canvas id="oru-c2"></canvas></div></div></div>
         <div class="tw"><div class="th2"><span class="tt">Топ-10 страниц · bixbit.io/ru</span></div><div class="tov"><table><thead><tr><th>#</th><th>Страница</th><th>Показы</th><th>Клики</th><th>CTR</th><th>Позиция</th><th>Время</th><th>Отказы</th><th>Конв.</th><th class="edit-only"></th></tr></thead><tbody id="oru-tb"></tbody></table></div></div>
         <div class="tw" id="oru-all"></div>
         <div id="oru-geo"></div>
@@ -513,7 +513,7 @@ th.srt.on{color:var(--txt)}
         <div class="kg" id="oen-kpi"></div>
         <div class="tw" id="oen-src"></div>
         <div id="oen-ywm"></div>
-        <div class="cg"><div class="cc"><div class="ct">Показы и клики · bixbit.io</div><div class="cw"><canvas id="oen-c1"></canvas></div></div><div class="cc"><div class="ct">Отказы % / Время на сайте</div><div class="cw"><canvas id="oen-c2"></canvas></div></div></div>
+        <div class="cg"><div class="cc"><div class="ct">Показы и клики Google по месяцам · bixbit.io</div><div class="cw"><canvas id="oen-c1"></canvas></div></div><div class="cc"><div class="ct">Отказы % / Время взаимодействия по месяцам (Google)</div><div class="cw"><canvas id="oen-c2"></canvas></div></div></div>
         <div class="tw"><div class="th2"><span class="tt">Топ-10 страниц · bixbit.io (EN)</span></div><div class="tov"><table><thead><tr><th>#</th><th>Страница</th><th>Показы</th><th>Клики</th><th>CTR</th><th>Позиция</th><th>Время</th><th>Отказы</th><th>Конв.</th><th class="edit-only"></th></tr></thead><tbody id="oen-tb"></tbody></table></div></div>
         <div class="tw" id="oen-all"></div>
         <div id="oen-geo"></div>
@@ -523,7 +523,7 @@ th.srt.on{color:var(--txt)}
         <div class="kg" id="oes-kpi"></div>
         <div class="tw" id="oes-src"></div>
         <div id="oes-ywm"></div>
-        <div class="cg"><div class="cc"><div class="ct">Показы и клики · bixbit.io/es</div><div class="cw"><canvas id="oes-c1"></canvas></div></div><div class="cc"><div class="ct">Отказы % / Время на сайте</div><div class="cw"><canvas id="oes-c2"></canvas></div></div></div>
+        <div class="cg"><div class="cc"><div class="ct">Показы и клики Google по месяцам · bixbit.io/es</div><div class="cw"><canvas id="oes-c1"></canvas></div></div><div class="cc"><div class="ct">Отказы % / Время взаимодействия по месяцам (Google)</div><div class="cw"><canvas id="oes-c2"></canvas></div></div></div>
         <div class="tw"><div class="th2"><span class="tt">Топ-10 страниц · bixbit.io/es</span></div><div class="tov"><table><thead><tr><th>#</th><th>Страница</th><th>Показы</th><th>Клики</th><th>CTR</th><th>Позиция</th><th>Время</th><th>Отказы</th><th>Конв.</th><th class="edit-only"></th></tr></thead><tbody id="oes-tb"></tbody></table></div></div>
         <div class="tw" id="oes-all"></div>
         <div id="oes-geo"></div>
@@ -1013,8 +1013,10 @@ function renderAll(){
   dc('all-c2');const c2=document.getElementById('all-c2');
   if(c2)charts['all-c2']=new Chart(c2,{type:'bar',data:{labels:labs,datasets:[{label:'Конверсии',data:convs,backgroundColor:cols.map(c=>c+'40'),borderColor:cols,borderWidth:2}]},options:co()});
   dc('all-c3');const c3=document.getElementById('all-c3');
-  if(c3){const mo=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен'];
-    charts['all-c3']=new Chart(c3,{type:'line',data:{labels:mo,datasets:chk.map((ch,i)=>({label:CH[ch].lb,data:Array.from({length:9},()=>Math.floor(Math.random()*500+50)),borderColor:CH[ch].col,backgroundColor:'transparent',tension:.35,pointRadius:2,pointHoverRadius:4}))},options:co({scales:{y:{ticks:{color:'#808080'},grid:{color:'#262525'}},x:{ticks:{color:'#808080'},grid:{display:false}}}})})}
+  if(c3){
+    // Только реальные данные: кварталы, за которые в базе есть цифры
+    const qs=Object.entries(QQ).filter(([,ft])=>hasData(S[pk(...ft)]));
+    charts['all-c3']=new Chart(c3,{type:'bar',data:{labels:qs.map(([q])=>q),datasets:chk.map(ch=>({label:CH[ch].lb,data:qs.map(([,ft])=>sum(S[pk(...ft)][ch]?.campaigns||[],'clicks')||null),backgroundColor:CH[ch].col+'40',borderColor:CH[ch].col,borderWidth:1}))},options:co({scales:{y:{type:'logarithmic',ticks:{color:'#808080',callback:v=>/^1/.test(String(v))?fn(v):''},grid:{color:'#262525'}},x:{ticks:{color:'#808080'},grid:{display:false}}}})})}
 }
 
 /* ── Organic ── */
@@ -1215,14 +1217,22 @@ function exportGeo(l){
     cs.map(c=>[cName(c),c.code,c.sessions,(c.sessions/tot*100).toFixed(2),c.users,c.avgTime,c.bounceRate,c.conversions]))
 }
 
+// Помесячные данные пишет organic_sync.py (GSC + GA4). Нет данных → пишем об этом, а не рисуем оценку.
+const MN=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+function chartNote(id,msg){
+  const c=document.getElementById(id);if(!c)return;
+  let n=document.getElementById(id+'-n');
+  if(!n){n=document.createElement('div');n.id=id+'-n';n.style.cssText='font-size:11px;color:var(--txt-m);padding:24px 0;text-align:center';c.parentNode.insertBefore(n,c)}
+  n.textContent=msg||'';n.style.display=msg?'':'none';c.style.display=msg?'none':''
+}
 function renderOrgCharts(pfx,od){
-  const m=['Мес 1','Мес 2','Мес 3'];
-  const iv=[Math.floor((od.impressions||0)*.3),Math.floor((od.impressions||0)*.35),Math.floor((od.impressions||0)*.35)];
-  const cv=[Math.floor((od.clicks||0)*.3),Math.floor((od.clicks||0)*.35),Math.floor((od.clicks||0)*.35)];
-  dc(pfx+'-c1');const c1=document.getElementById(pfx+'-c1');
-  if(c1)charts[pfx+'-c1']=new Chart(c1,{type:'bar',data:{labels:m,datasets:[{label:'Показы',data:iv,backgroundColor:'rgba(200,65,126,.2)',borderColor:'#c8417e',borderWidth:1},{label:'Клики',data:cv,backgroundColor:'rgba(67,133,244,.25)',borderColor:'#4285F4',borderWidth:1}]},options:co()});
-  dc(pfx+'-c2');const c2=document.getElementById(pfx+'-c2');
-  if(c2)charts[pfx+'-c2']=new Chart(c2,{type:'line',data:{labels:m,datasets:[{label:'Отказы %',data:[od.bounceRate||0,od.bounceRate||0,od.bounceRate||0],borderColor:'#da7262',backgroundColor:'transparent',tension:.3,pointRadius:3},{label:'Время (с)',data:[120,135,128],borderColor:'#60c794',backgroundColor:'transparent',tension:.3,pointRadius:3,yAxisID:'y2'}]},options:co({scales:{y:{ticks:{color:'#808080',callback:v=>v+'%'},grid:{color:'#262525'}},y2:{position:'right',ticks:{color:'#808080',callback:v=>v+'с'},grid:{display:false}},x:{ticks:{color:'#808080'},grid:{display:false}}}})})
+  const mm=od.monthly||[],m=mm.map(x=>MN[+String(x.month).slice(5)-1]||x.month),none=mm.length?'':'Помесячных данных за этот период нет';
+  dc(pfx+'-c1');dc(pfx+'-c2');chartNote(pfx+'-c1',none);chartNote(pfx+'-c2',none);
+  if(none)return;
+  const c1=document.getElementById(pfx+'-c1');
+  if(c1)charts[pfx+'-c1']=new Chart(c1,{type:'bar',data:{labels:m,datasets:[{label:'Показы',data:mm.map(x=>nz(x.impressions)),backgroundColor:'rgba(200,65,126,.2)',borderColor:'#c8417e',borderWidth:1},{label:'Клики',data:mm.map(x=>nz(x.clicks)),backgroundColor:'rgba(67,133,244,.25)',borderColor:'#4285F4',borderWidth:1,yAxisID:'y2'}]},options:co({scales:{y:{ticks:{color:'#808080'},grid:{color:'#262525'}},y2:{position:'right',beginAtZero:true,ticks:{color:'#808080'},grid:{display:false}},x:{ticks:{color:'#808080'},grid:{display:false}}}})});
+  const c2=document.getElementById(pfx+'-c2');
+  if(c2)charts[pfx+'-c2']=new Chart(c2,{type:'line',data:{labels:m,datasets:[{label:'Отказы %',data:mm.map(x=>nz(x.bounce)),borderColor:'#da7262',backgroundColor:'transparent',tension:0,pointRadius:3},{label:'Время (с)',data:mm.map(x=>t2s(x.time_on_site)),borderColor:'#60c794',backgroundColor:'transparent',tension:0,pointRadius:3,yAxisID:'y2'}]},options:co({scales:{y:{beginAtZero:true,ticks:{color:'#808080',callback:v=>v+'%'},grid:{color:'#262525'}},y2:{position:'right',beginAtZero:true,ticks:{color:'#808080',callback:v=>v+'с'},grid:{display:false}},x:{ticks:{color:'#808080'},grid:{display:false}}}})})
 }
 
 /* ── Compare ── */
